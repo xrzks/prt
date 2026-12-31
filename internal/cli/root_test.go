@@ -14,7 +14,7 @@ func run(t *testing.T, args ...string) (stdout, stderr string, err error) {
 	var out, diagnostics bytes.Buffer
 	cmd := New("test")
 	cmd.Writer, cmd.ErrWriter = &out, &diagnostics
-	err = cmd.Run(context.Background(), append([]string{"portowner"}, args...))
+	err = cmd.Run(context.Background(), append([]string{"prt"}, args...))
 	return out.String(), diagnostics.String(), err
 }
 
@@ -25,7 +25,7 @@ func TestHelp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{"portowner", "show what is listening on each port, who started it and how long it has been idle", "--help", "--version"} {
+			for _, want := range []string{"prt", "show what is listening on each port, who started it and how long it has been idle", "--help", "--version"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("help missing %q: %s", want, out)
 				}
@@ -57,7 +57,7 @@ func TestInvalidArguments(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected error")
 			}
-			if !strings.Contains(err.Error(), "see portowner --help") {
+			if !strings.Contains(err.Error(), "see prt --help") {
 				t.Fatalf("error does not point at --help: %v", err)
 			}
 			if out != "" || diagnostics != "" {
@@ -84,7 +84,7 @@ func TestListAndJSON(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(out, port) || !strings.Contains(out, "portowner") {
+		if !strings.Contains(out, port) || !strings.Contains(out, "prt") {
 			t.Errorf("%v: port %s or its project is missing:\n%s", args, port, out)
 		}
 	}

@@ -1,4 +1,4 @@
-// Package cli defines the portowner command-line interface.
+// Package cli defines the prt command-line interface.
 package cli
 
 import (
@@ -14,11 +14,11 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/urfave/cli/v3"
 
-	"github.com/xrzks/portowner/internal/config"
-	"github.com/xrzks/portowner/internal/idle"
-	"github.com/xrzks/portowner/internal/ports"
-	"github.com/xrzks/portowner/internal/table"
-	"github.com/xrzks/portowner/internal/tui"
+	"github.com/xrzks/prt/internal/config"
+	"github.com/xrzks/prt/internal/idle"
+	"github.com/xrzks/prt/internal/ports"
+	"github.com/xrzks/prt/internal/table"
+	"github.com/xrzks/prt/internal/tui"
 )
 
 const (
@@ -26,10 +26,10 @@ const (
 	jsonFlag = "json"
 )
 
-// New builds the portowner command. version is reported by --version.
+// New builds the prt command. version is reported by --version.
 func New(version string) *cli.Command {
 	return &cli.Command{
-		Name:    "portowner",
+		Name:    "prt",
 		Usage:   "show what is listening on each port, who started it and how long it has been idle",
 		Version: version,
 		// Adds the `completion` command; see completion.go.
@@ -41,7 +41,7 @@ func New(version string) *cli.Command {
 		// Return usage errors instead of printing them with the full help; main
 		// prints the returned error, so this keeps it to a single line.
 		OnUsageError: func(_ context.Context, _ *cli.Command, err error, _ bool) error {
-			return fmt.Errorf("%w (see portowner --help)", err)
+			return fmt.Errorf("%w (see prt --help)", err)
 		},
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: listFlag, Aliases: []string{"l"}, Usage: "print the list instead of opening the live view", HideDefault: true},
@@ -56,7 +56,7 @@ func runRoot(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("unexpected argument %q (see %s --help)", cmd.Args().First(), cmd.FullName())
 	}
 	if runtime.GOOS != "darwin" {
-		return errors.New("portowner only works on macOS")
+		return errors.New("prt only works on macOS")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

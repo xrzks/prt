@@ -7,7 +7,7 @@ import (
 
 func TestCompletionScripts(t *testing.T) {
 	for shell, want := range map[string]string{
-		"fish": "command portowner $args --generate-shell-completion",
+		"fish": "command prt $args --generate-shell-completion",
 		"bash": "complete ",
 		"zsh":  "compdef ",
 	} {

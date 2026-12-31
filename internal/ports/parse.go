@@ -49,7 +49,7 @@ func parseNettop(out string) ([]socket, error) {
 	}
 	// Some process always has a socket, so silence would hide a problem.
 	if len(sockets) == 0 {
-		return nil, errors.New("failed to list ports: nettop printed no sockets that portowner understands")
+		return nil, errors.New("failed to list ports: nettop printed no sockets that prt understands")
 	}
 	return sockets, nil
 }

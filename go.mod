@@ -1,4 +1,4 @@
-module github.com/xrzks/portowner
+module github.com/xrzks/prt
 
 go 1.27.5
 

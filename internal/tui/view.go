@@ -10,7 +10,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/xrzks/portowner/internal/table"
+	"github.com/xrzks/prt/internal/table"
 )
 
 var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -21,7 +21,7 @@ const longIdle = time.Hour
 func (m *model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
-	v.WindowTitle = "portowner"
+	v.WindowTitle = "prt"
 	return v
 }
 
@@ -30,14 +30,14 @@ func (m *model) render() string {
 		return ""
 	}
 	if m.width < 40 || m.height < 10 {
-		return ansi.Truncate(sMuted.Render("portowner needs at least 40×10"), m.width, "")
+		return ansi.Truncate(sMuted.Render("prt needs at least 40×10"), m.width, "")
 	}
 	footer := m.footer()
 	room := m.height - 2 // top bar, and column labels or rule
 	if footer != "" {
 		room--
 	}
-	lines := []string{spread(" "+sBold.Render("portowner"), m.status()+" ", m.width)}
+	lines := []string{spread(" "+sBold.Render("prt"), m.status()+" ", m.width)}
 	if row, ok := m.current(); ok && m.detail {
 		lines = append(lines, m.detailView(row, room)...)
 	} else {

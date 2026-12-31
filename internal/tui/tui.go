@@ -13,8 +13,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/xrzks/portowner/internal/ports"
-	"github.com/xrzks/portowner/internal/table"
+	"github.com/xrzks/prt/internal/ports"
+	"github.com/xrzks/prt/internal/table"
 )
 
 const (

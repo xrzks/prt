@@ -1,12 +1,12 @@
-# portowner
+# prt
 
-`portowner` shows what is listening on each TCP port, which project folder
-started it and how long it has been idle. One key kills it. macOS only.
+`prt` shows what is listening on each TCP port, which project folder started it
+and how long it has been idle. One key kills it. macOS only.
 
 ## Install
 
 ```sh
-go install github.com/xrzks/portowner@latest
+go install github.com/xrzks/prt@latest
 ```
 
 Requires Go 1.27 or newer.
@@ -15,21 +15,21 @@ For tab completion, install the completion script:
 
 ```sh
 # fish
-portowner completion fish > ~/.config/fish/completions/portowner.fish
+prt completion fish > ~/.config/fish/completions/prt.fish
 # bash, in ~/.bashrc
-source <(portowner completion bash)
+source <(prt completion bash)
 # zsh, in ~/.zshrc, after compinit
-source <(portowner completion zsh)
+source <(prt completion zsh)
 ```
 
 ## Usage
 
 ```text
-portowner [options]
+prt [options]
 ```
 
-In a terminal, `portowner` opens a live view that refreshes every two seconds.
-Piped, it prints the list once.
+In a terminal, `prt` opens a live view that refreshes every two seconds. Piped,
+it prints the list once.
 
 | Key               | Action                                                    |
 | ----------------- | --------------------------------------------------------- |
@@ -62,9 +62,9 @@ closest parent process that has one. `-` means unknown.
 
 ### Idle time
 
-macOS doesn't record when a port was last used, so `portowner` compares each
-look with the one before, saved in `~/.local/state/portowner/state.json`.
-Traffic, new connections, CPU use or a burst of system calls count as activity.
+macOS doesn't record when a port was last used, so `prt` compares each look with
+the one before, saved in `~/.local/state/prt/state.json`. Traffic, new
+connections, CPU use or a burst of system calls count as activity.
 
 | Idle     | Meaning                                                      |
 | -------- | ------------------------------------------------------------ |
@@ -94,11 +94,11 @@ Traffic, new connections, CPU use or a burst of system calls count as activity.
 
 ```sh
 # see what is running and kill some of it
-portowner
+prt
 # who has port 3000
-portowner --json | jq '.[] | select(.port == 3000)'
+prt --json | jq '.[] | select(.port == 3000)'
 # certainly idle for more than an hour
-portowner --json | jq '.[] | select(.idle_min_seconds > 3600) | {port, project}'
+prt --json | jq '.[] | select(.idle_min_seconds > 3600) | {port, project}'
 ```
 
 ## Development
@@ -106,7 +106,7 @@ portowner --json | jq '.[] | select(.idle_min_seconds > 3600) | {port, project}'
 ```sh
 just fmt      # gofmt via golangci-lint, rumdl for Markdown
 just check    # golangci-lint (with gofmt and go vet), rumdl check, go test -race
-just build    # bin/portowner, stamped with git describe
+just build    # bin/prt, stamped with git describe
 ```
 
 ## License

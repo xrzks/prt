@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xrzks/portowner/internal/ports"
+	"github.com/xrzks/prt/internal/ports"
 )
 
 var start = time.Date(2026, 12, 31, 8, 0, 0, 0, time.UTC)

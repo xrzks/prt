@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xrzks/portowner/internal/ports"
+	"github.com/xrzks/prt/internal/ports"
 )
 
 func TestFormat(t *testing.T) {

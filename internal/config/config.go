@@ -1,4 +1,4 @@
-// Package config resolves portowner's XDG configuration and state directories.
+// Package config resolves prt's XDG configuration and state directories.
 package config
 
 import (
@@ -8,15 +8,15 @@ import (
 	"strings"
 )
 
-const appName = "portowner"
+const appName = "prt"
 
-// Dir returns $XDG_CONFIG_HOME/portowner, or ~/.config/portowner when
+// Dir returns $XDG_CONFIG_HOME/prt, or ~/.config/prt when
 // XDG_CONFIG_HOME is unset or not absolute.
 func Dir() (string, error) {
 	return xdgDir("XDG_CONFIG_HOME", ".config")
 }
 
-// StateDir returns $XDG_STATE_HOME/portowner, or ~/.local/state/portowner when
+// StateDir returns $XDG_STATE_HOME/prt, or ~/.local/state/prt when
 // XDG_STATE_HOME is unset or not absolute.
 func StateDir() (string, error) {
 	return xdgDir("XDG_STATE_HOME", filepath.Join(".local", "state"))

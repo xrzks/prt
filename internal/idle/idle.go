@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/xrzks/portowner/internal/ports"
+	"github.com/xrzks/prt/internal/ports"
 )
 
 const (

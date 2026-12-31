@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/xrzks/portowner/internal/cli"
+	"github.com/xrzks/prt/internal/cli"
 )
 
 // version is set at build time with -ldflags "-X main.version=v1.2.3".

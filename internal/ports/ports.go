@@ -200,7 +200,7 @@ func Kill(ctx context.Context, run Runner, l Listener, force bool) error {
 	}
 	err = syscall.Kill(l.PID, signal)
 	if errors.Is(err, syscall.EPERM) {
-		return fmt.Errorf("%s (%d) belongs to %s; run portowner with sudo to kill it", l.Process, l.PID, l.User)
+		return fmt.Errorf("%s (%d) belongs to %s; run prt with sudo to kill it", l.Process, l.PID, l.User)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to kill %s (%d): %w", l.Process, l.PID, err)

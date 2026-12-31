@@ -11,8 +11,8 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/xrzks/portowner/internal/idle"
-	"github.com/xrzks/portowner/internal/ports"
+	"github.com/xrzks/prt/internal/idle"
+	"github.com/xrzks/prt/internal/ports"
 )
 
 // maxProcess keeps a long name from pushing the other columns away.

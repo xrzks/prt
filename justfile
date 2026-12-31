@@ -1,10 +1,10 @@
 version := `git describe --tags --always --dirty 2>/dev/null || echo "(devel)"`
 
-# Build portowner into bin/, stamped with the git version.
+# Build prt into bin/, stamped with the git version.
 build:
-    CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version={{version}}" -o bin/portowner .
+    CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version={{version}}" -o bin/prt .
 
-# Install portowner into GOBIN (or $GOPATH/bin) with the standard Go install path.
+# Install prt into GOBIN (or $GOPATH/bin) with the standard Go install path.
 install:
     go install .
 

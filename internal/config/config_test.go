@@ -13,12 +13,12 @@ func TestDirs(t *testing.T) {
 		name, env, value, want string
 		dir                    func() (string, error)
 	}{
-		{"config absolute", "XDG_CONFIG_HOME", "/xdg/config", "/xdg/config/portowner", Dir},
-		{"config relative is ignored", "XDG_CONFIG_HOME", "rel", filepath.Join(home, ".config", "portowner"), Dir},
-		{"config unset", "XDG_CONFIG_HOME", "", filepath.Join(home, ".config", "portowner"), Dir},
-		{"state absolute", "XDG_STATE_HOME", "/xdg/state", "/xdg/state/portowner", StateDir},
-		{"state relative is ignored", "XDG_STATE_HOME", "rel", filepath.Join(home, ".local", "state", "portowner"), StateDir},
-		{"state unset", "XDG_STATE_HOME", "", filepath.Join(home, ".local", "state", "portowner"), StateDir},
+		{"config absolute", "XDG_CONFIG_HOME", "/xdg/config", "/xdg/config/prt", Dir},
+		{"config relative is ignored", "XDG_CONFIG_HOME", "rel", filepath.Join(home, ".config", "prt"), Dir},
+		{"config unset", "XDG_CONFIG_HOME", "", filepath.Join(home, ".config", "prt"), Dir},
+		{"state absolute", "XDG_STATE_HOME", "/xdg/state", "/xdg/state/prt", StateDir},
+		{"state relative is ignored", "XDG_STATE_HOME", "rel", filepath.Join(home, ".local", "state", "prt"), StateDir},
+		{"state unset", "XDG_STATE_HOME", "", filepath.Join(home, ".local", "state", "prt"), StateDir},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(tc.env, tc.value)
