@@ -17,3 +17,5 @@ Go CLI on urfave/cli v3.
 - Take ports from nettop. netstat silently prints no TCP sockets when an ad-hoc
   signed binary starts it, though it works from a shell.
 - Idle times must err towards "recently active": people kill what looks idle.
+- The TUI follows dash (`~/dev/personal/dash/internal/tui`): same palette,
+  layout and keys. `draw.go` is a copy of the helpers there.

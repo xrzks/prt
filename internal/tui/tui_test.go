@@ -38,7 +38,7 @@ func loaded(rows ...table.Row) *harness {
 			return h.err
 		},
 	}, func() time.Time { return h.clock })
-	h.Update(tea.WindowSizeMsg{Width: 100, Height: 9})
+	h.Update(tea.WindowSizeMsg{Width: 100, Height: 12})
 	h.Update(scanMsg{rows: rows})
 	return h
 }
@@ -46,7 +46,7 @@ func loaded(rows ...table.Row) *harness {
 // press sends a key and the kill it causes, if any.
 func (h *harness) press(key rune) {
 	_, cmd := h.Update(tea.KeyPressMsg{Code: key, Text: string(key)})
-	if cmd != nil {
+	if cmd != nil && key == 'x' {
 		if msg, ok := cmd().(killMsg); ok {
 			h.Update(msg)
 		}
@@ -114,8 +114,8 @@ func TestRenderFits(t *testing.T) {
 	h := loaded(rows...)
 	h.press('G')
 	out := ansi.Strip(h.render())
-	if lines := strings.Split(out, "\n"); len(lines) != 9 {
-		t.Errorf("got %d lines, want 9:\n%s", len(lines), out)
+	if lines := strings.Split(out, "\n"); len(lines) != 12 {
+		t.Errorf("got %d lines, want 12:\n%s", len(lines), out)
 	}
 	if !strings.Contains(out, "3019") || strings.Contains(out, "3000") {
 		t.Errorf("list didn't scroll to the cursor:\n%s", out)
@@ -123,5 +123,50 @@ func TestRenderFits(t *testing.T) {
 	for _, size := range []tea.WindowSizeMsg{{Width: 1, Height: 1}, {Width: 10, Height: 3}} {
 		h.Update(size)
 		h.render()
+	}
+}
+
+func TestSectionsAndFilter(t *testing.T) {
+	system := row(22, 1)
+	shop := row(3000, 2)
+	shop.Project = "/Users/me/dev/shop"
+	h := loaded(system, shop)
+	h.opts.Home = "/Users/me"
+	if r, _ := h.current(); r.Port != 3000 {
+		t.Fatalf("projects come first, got %d", r.Port)
+	}
+	out := ansi.Strip(h.render())
+	if strings.Index(out, "projects 1") > strings.Index(out, "other 1") || !strings.Contains(out, "~/dev/shop") {
+		t.Errorf("wrong sections:\n%s", out)
+	}
+	h.press('2')
+	if r, _ := h.current(); r.Port != 22 {
+		t.Errorf("2 selects the first of the others, got %d", r.Port)
+	}
+	for _, key := range "/shop" {
+		h.press(key)
+	}
+	if r, ok := h.current(); !ok || r.Port != 3000 || len(h.visible()) != 1 {
+		t.Errorf("filter doesn't select its match: %v", h.visible())
+	}
+	if len(h.calls) != 0 {
+		t.Errorf("typing a filter killed something: %v", h.calls)
+	}
+}
+
+func TestDetailsCloseWhenGone(t *testing.T) {
+	h := loaded(row(3000, 1), row(4000, 2))
+	h.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if out := ansi.Strip(h.render()); !strings.Contains(out, "node server.js") {
+		t.Fatalf("no details:\n%s", out)
+	}
+	h.press('?')
+	if out := ansi.Strip(h.render()); !strings.Contains(out, "keys") {
+		t.Fatalf("no keys popup:\n%s", out)
+	}
+	h.press('?')
+	h.Update(scanMsg{rows: []table.Row{row(4000, 2)}})
+	if _, ok := h.current(); ok || h.detail {
+		t.Fatal("details moved on to another process")
 	}
 }

@@ -29,7 +29,7 @@ func Format(rows []Row, home string) []string {
 	cells := [][]string{{"PORT", "PROCESS", "PID", "PROJECT", "IDLE", "CONNS", "ADDRESS"}}
 	for _, r := range rows {
 		cells = append(cells, []string{
-			strconv.Itoa(r.Port), ansi.Truncate(Clean(r.Process), maxProcess, "…"), strconv.Itoa(r.PID), tilde(Clean(r.Project), home),
+			strconv.Itoa(r.Port), ansi.Truncate(Clean(r.Process), maxProcess, "…"), strconv.Itoa(r.PID), Tilde(Clean(r.Project), home),
 			r.Idle.String(), strconv.Itoa(r.Connections), strings.Join(r.Addresses, ","),
 		})
 	}
@@ -53,7 +53,8 @@ func Format(rows []Row, home string) []string {
 	return lines
 }
 
-func tilde(path, home string) string {
+// Tilde shortens a path below home to ~/, and an unknown one to "-".
+func Tilde(path, home string) string {
 	if path == "" {
 		return "-"
 	}

@@ -1,4 +1,5 @@
-// Package tui shows the listeners live and kills the one under the cursor.
+// Package tui shows the listeners live, those started from a project first,
+// and kills the selected one. It looks and handles like dash.
 package tui
 
 import (
@@ -6,12 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/xrzks/portowner/internal/ports"
 	"github.com/xrzks/portowner/internal/table"
@@ -22,9 +22,6 @@ const (
 	// forceAfter keeps a held or double-tapped x from force-killing a process
 	// that is still shutting down.
 	forceAfter = time.Second
-	// chrome is the lines around the list: header, blank, two of details,
-	// message and footer.
-	chrome = 6
 )
 
 // Options configures Run.
@@ -52,6 +49,7 @@ func Run(ctx context.Context, opts Options) error {
 
 type (
 	tickMsg struct{}
+	spinMsg struct{}
 	scanMsg struct {
 		rows []table.Row
 		err  error
@@ -61,6 +59,7 @@ type (
 		force    bool
 		err      error
 	}
+	flashDoneMsg struct{ id int }
 )
 
 type model struct {
@@ -69,18 +68,28 @@ type model struct {
 	now  func() time.Time
 
 	width, height int
-	rows          []table.Row
-	loaded        bool
-	scanning      bool
-	scanErr       error
-	message       string
-	failed        bool // message is an error
 
-	// cursor is the selected row's key. It is empty after that row went away,
-	// so that x never hits whichever row took its place.
-	cursor string
-	index  int // where the cursor is or was
-	top    int
+	rows     []table.Row
+	loaded   bool
+	scanning bool
+	scanErr  error
+	spin     int
+
+	query     string
+	filtering bool
+	// selected is the selected row's key. It is empty after that row went
+	// away, so that x never hits whichever row took its place.
+	selected string
+	index    int // where the selection is or was
+	top      int // the first table line on screen
+	detail   bool
+	scroll   int
+	help     bool
+
+	flash    string
+	flashErr bool
+	flashID  int
+
 	// asked has when each process was sent SIGTERM.
 	asked map[string]time.Time
 }
@@ -89,10 +98,14 @@ func newModel(ctx context.Context, opts Options, now func() time.Time) *model {
 	return &model{ctx: ctx, opts: opts, now: now, asked: map[string]time.Time{}}
 }
 
-func (m *model) Init() tea.Cmd { return tea.Batch(m.scan(), tick()) }
+func (m *model) Init() tea.Cmd { return tea.Batch(m.scan(), tick(), spinTick()) }
 
 func tick() tea.Cmd {
 	return tea.Tick(refresh, func(time.Time) tea.Msg { return tickMsg{} })
+}
+
+func spinTick() tea.Cmd {
+	return tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return spinMsg{} })
 }
 
 func (m *model) scan() tea.Cmd {
@@ -106,21 +119,43 @@ func (m *model) scan() tea.Cmd {
 	}
 }
 
+// showFlash shows a passing message in the footer.
+func (m *model) showFlash(message string, isErr bool) tea.Cmd {
+	m.flash, m.flashErr = message, isErr
+	m.flashID++
+	id := m.flashID
+	return tea.Tick(4*time.Second, func(time.Time) tea.Msg { return flashDoneMsg{id} })
+}
+
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tickMsg:
 		return m, tea.Batch(m.scan(), tick())
+	case spinMsg:
+		if !m.loaded && m.scanErr == nil {
+			m.spin++
+			return m, spinTick()
+		}
 	case scanMsg:
 		m.scanning, m.scanErr = false, msg.err
 		if msg.err == nil {
 			m.setRows(msg.rows)
 		}
 	case killMsg:
-		m.killed(msg)
-		return m, m.scan()
+		return m, tea.Batch(m.killed(msg), m.scan())
+	case flashDoneMsg:
+		if msg.id == m.flashID {
+			m.flash = ""
+		}
 	case tea.KeyPressMsg:
+		switch {
+		case m.help:
+			return m, m.helpKey(msg)
+		case m.filtering:
+			return m, m.filterKey(msg)
+		}
 		return m, m.key(msg.String())
 	}
 	return m, nil
@@ -129,53 +164,196 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) setRows(rows []table.Row) {
 	first := !m.loaded
 	m.rows, m.loaded = rows, true
-	if first && len(rows) > 0 {
-		m.cursor = rows[0].Key()
-	}
-	found := false
-	for i, r := range rows {
-		if r.Key() == m.cursor {
-			m.index, found = i, true
-		}
-	}
-	if !found {
-		m.cursor = ""
-	}
-	m.index = max(0, min(m.index, len(rows)-1))
-}
-
-func (m *model) selected() (table.Row, bool) {
-	if m.cursor == "" || m.index >= len(m.rows) {
-		return table.Row{}, false
-	}
-	return m.rows[m.index], true
-}
-
-func (m *model) move(to int) {
-	if len(m.rows) == 0 {
+	if first {
+		m.move(0)
 		return
 	}
-	m.index = max(0, min(to, len(m.rows)-1))
-	m.cursor = m.rows[m.index].Key()
-	m.message = ""
+	m.follow()
+}
+
+// follow finds the selected row again after the rows changed. If it is gone,
+// nothing is selected.
+func (m *model) follow() {
+	visible := m.visible()
+	for i, r := range visible {
+		if r.Key() == m.selected {
+			m.index = i
+			return
+		}
+	}
+	m.selected, m.detail = "", false
+	m.index = max(0, min(m.index, len(visible)-1))
+}
+
+func (m *model) current() (table.Row, bool) {
+	visible := m.visible()
+	if m.selected == "" || m.index >= len(visible) {
+		return table.Row{}, false
+	}
+	return visible[m.index], true
+}
+
+// move selects the row delta away, or without a selection the one closest to
+// where it was.
+func (m *model) move(delta int) {
+	if m.selected == "" && (delta == 1 || delta == -1) {
+		delta = 0
+	}
+	visible := m.visible()
+	if len(visible) == 0 {
+		return
+	}
+	m.index = max(0, min(m.index+delta, len(visible)-1))
+	if key := visible[m.index].Key(); key != m.selected {
+		m.selected, m.scroll = key, 0
+	}
+}
+
+// The sections, in the order drawn and numbered.
+const (
+	projects = iota
+	other
+	sections
+)
+
+// groups splits the rows matching the filter into the sections: those started
+// from a known folder, and the rest.
+func (m *model) groups() [sections][]table.Row {
+	var out [sections][]table.Row
+	for _, r := range m.rows {
+		if matches(r, m.query) {
+			out[sectionOf(r)] = append(out[sectionOf(r)], r)
+		}
+	}
+	return out
+}
+
+func sectionOf(r table.Row) int {
+	if r.Project != "" {
+		return projects
+	}
+	return other
+}
+
+// visible is the rows matching the filter, in table order.
+func (m *model) visible() []table.Row {
+	groups := m.groups()
+	return append(groups[projects], groups[other]...)
+}
+
+// matches reports whether a row matches the filter by port, process, command
+// or project.
+func matches(r table.Row, query string) bool {
+	q := strings.ToLower(strings.TrimSpace(query))
+	for _, field := range []string{strconv.Itoa(r.Port), r.Process, r.Command, r.Project} {
+		if strings.Contains(strings.ToLower(field), q) {
+			return true
+		}
+	}
+	return false
+}
+
+// jumpTo selects the first row of section i, if it has any.
+func (m *model) jumpTo(i int) {
+	groups := m.groups()
+	if len(groups[i]) == 0 {
+		return
+	}
+	at := 0
+	if i == other {
+		at = len(groups[projects])
+	}
+	m.index = at
+	m.move(0)
+}
+
+// filterKey edits the filter; enter keeps it, esc drops it.
+func (m *model) filterKey(msg tea.KeyPressMsg) tea.Cmd {
+	query := m.query
+	switch msg.String() {
+	case "ctrl+c":
+		return tea.Quit
+	case "esc":
+		m.query, m.filtering = "", false
+	case "enter":
+		m.filtering = false
+	case "backspace":
+		if r := []rune(m.query); len(r) > 0 {
+			m.query = string(r[:len(r)-1])
+		}
+	case "ctrl+u":
+		m.query = ""
+	case "down", "ctrl+n":
+		m.move(1)
+	case "up", "ctrl+p":
+		m.move(-1)
+	default:
+		m.query += msg.Text
+	}
+	if m.query != query {
+		m.follow()
+		if m.selected == "" {
+			m.index = 0
+			m.move(0)
+		}
+	}
+	return nil
+}
+
+// helpKey closes the keys popup on ?, esc, q or enter.
+func (m *model) helpKey(msg tea.KeyPressMsg) tea.Cmd {
+	switch msg.String() {
+	case "ctrl+c":
+		return tea.Quit
+	case "?", "esc", "q", "enter":
+		m.help = false
+	}
+	return nil
 }
 
 func (m *model) key(key string) tea.Cmd {
-	step := 1
-	if m.cursor == "" {
-		step = 0 // the first press only brings the cursor back
-	}
 	switch key {
-	case "q", "esc", "ctrl+c":
+	case "q", "ctrl+c":
 		return tea.Quit
-	case "down", "j":
-		m.move(m.index + step)
-	case "up", "k":
-		m.move(m.index - step)
+	case "?":
+		m.help = true
+	case "1", "2":
+		m.jumpTo(int(key[0] - '1'))
+	case "tab", "shift+tab":
+		if r, ok := m.current(); ok {
+			m.jumpTo(sections - 1 - sectionOf(r))
+		}
+	case "j", "down":
+		m.move(1)
+	case "k", "up":
+		m.move(-1)
 	case "g", "home":
+		m.index = 0
 		m.move(0)
 	case "G", "end":
-		m.move(len(m.rows) - 1)
+		m.index = len(m.rows)
+		m.move(0)
+	case "/":
+		m.filtering, m.detail = true, false
+	case "esc":
+		if m.detail {
+			m.detail = false
+		} else {
+			m.query = ""
+			m.follow()
+		}
+	case "enter":
+		if _, ok := m.current(); ok {
+			m.detail = true
+		}
+	case "J", "ctrl+e":
+		m.scroll++
+	case "K", "ctrl+y":
+		m.scroll--
+	case "ctrl+d", "pgdown", "space":
+		m.scroll += m.height / 2
+	case "ctrl+u", "pgup":
+		m.scroll -= m.height / 2
 	case "x":
 		return m.kill()
 	}
@@ -183,10 +361,9 @@ func (m *model) key(key string) tea.Cmd {
 }
 
 func (m *model) kill() tea.Cmd {
-	row, ok := m.selected()
+	row, ok := m.current()
 	if !ok {
-		m.message, m.failed = "nothing selected; move with the arrow keys", false
-		return nil
+		return m.showFlash("nothing selected; j or k selects", false)
 	}
 	l := row.Listener
 	asked, force := m.asked[l.ProcessKey()]
@@ -201,83 +378,16 @@ func (m *model) kill() tea.Cmd {
 	}
 }
 
-func (m *model) killed(msg killMsg) {
+func (m *model) killed(msg killMsg) tea.Cmd {
 	l := msg.listener
-	m.failed = msg.err != nil
 	switch {
 	case msg.err != nil:
 		if !msg.force {
 			delete(m.asked, l.ProcessKey())
 		}
-		m.message = msg.err.Error()
+		return m.showFlash(msg.err.Error(), true)
 	case msg.force:
-		m.message = fmt.Sprintf("force-killed %s (%d)", l.Process, l.PID)
-	default:
-		m.message = fmt.Sprintf("asked %s (%d) to stop; if it stays, x again forces it", l.Process, l.PID)
+		return m.showFlash(fmt.Sprintf("force-killed %s (%d)", l.Process, l.PID), false)
 	}
-}
-
-// The terminal's own colors, so that it fits any theme.
-var (
-	sHead   = lipgloss.NewStyle().Bold(true)
-	sFaint  = lipgloss.NewStyle().Faint(true)
-	sCursor = lipgloss.NewStyle().Reverse(true)
-	sBad    = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
-)
-
-func (m *model) View() tea.View {
-	v := tea.NewView(m.render())
-	v.AltScreen = true
-	v.WindowTitle = "portowner"
-	return v
-}
-
-func (m *model) render() string {
-	if m.width == 0 {
-		return ""
-	}
-	height := max(1, m.height-chrome)
-	m.top = max(0, min(m.top, m.index, len(m.rows)-height))
-	m.top = max(m.top, m.index-height+1)
-
-	formatted := table.Format(m.rows, m.opts.Home)
-	lines := []string{sHead.Render(formatted[0])}
-	for i := m.top; i < min(len(m.rows), m.top+height); i++ {
-		line := ansi.Truncate(formatted[i+1], m.width, "…")
-		if m.rows[i].Key() == m.cursor {
-			line = sCursor.Render(line + strings.Repeat(" ", max(0, m.width-ansi.StringWidth(line))))
-		}
-		lines = append(lines, line)
-	}
-	if len(m.rows) == 0 {
-		text := "scanning"
-		if m.loaded {
-			text = "nothing is listening"
-		}
-		lines = append(lines, sFaint.Render(text))
-	}
-	for len(lines) < height+1 {
-		lines = append(lines, "")
-	}
-	lines = append(lines, "")
-	if row, ok := m.selected(); ok {
-		lines = append(lines,
-			sFaint.Render(table.Clean(row.Command)),
-			sFaint.Render(fmt.Sprintf("%s, started %s", row.User, row.Started.Format("2 Jan 15:04"))))
-	} else {
-		lines = append(lines, "", "")
-	}
-	switch {
-	case m.scanErr != nil:
-		lines = append(lines, sBad.Render(table.Clean(m.scanErr.Error())))
-	case m.failed:
-		lines = append(lines, sBad.Render(table.Clean(m.message)))
-	default:
-		lines = append(lines, table.Clean(m.message))
-	}
-	lines = append(lines, sFaint.Render("x kill  j/k move  q quit"))
-	for i, line := range lines {
-		lines[i] = ansi.Truncate(line, m.width, "…")
-	}
-	return strings.Join(lines, "\n")
+	return m.showFlash(fmt.Sprintf("asked %s (%d) to stop; if it stays, x again forces it", l.Process, l.PID), false)
 }

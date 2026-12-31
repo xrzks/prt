@@ -31,12 +31,22 @@ portowner [options]
 In a terminal, `portowner` opens a live view that refreshes every two seconds.
 Piped, it prints the list once.
 
-| Key               | Action                                       |
-| ----------------- | -------------------------------------------- |
-| `x`               | kill the selected process, without asking    |
-| `j` `k`, arrows   | move                                         |
-| `g` `G`           | first and last                               |
-| `q`, `esc`        | quit                                         |
+| Key               | Action                                                    |
+| ----------------- | --------------------------------------------------------- |
+| `x`               | kill the selected process, without asking                 |
+| `j` `k`           | move                                                      |
+| `g` `G`           | first / last                                              |
+| `tab`             | next section                                              |
+| `1` `2`           | jump to projects or other                                 |
+| `enter` `esc`     | show the details / back to the table                      |
+| `J` `K`           | scroll the details                                        |
+| `ctrl+d` `ctrl+u` | scroll the details half a page                            |
+| `/`               | filter by port, process, command or project; `esc` clears |
+| `?`               | show the keys                                             |
+| `q`               | quit                                                      |
+
+Processes with a known folder come first, under projects. One of them that has
+certainly been idle for an hour is amber; green is in use now.
 
 `x` asks the process to stop (SIGTERM). If it is still there a second later, `x`
 again force-kills it (SIGKILL). The whole process goes, with every port it has.
